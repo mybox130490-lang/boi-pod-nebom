@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Сага</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
+<style>
+/* Читалка саги (05.12.2026): сага пишется сама — ИИ-герои живут в мире без сценария, летописец пишет главы эпох.
+   Текст лежит в секретном gist (адрес после #), страница его только показывает. Две вкладки: «Главы» и «Дни». */
+:root { --desk:#17110d; --paper:#f1e4c6; --ink:#2b1d10; --ink-2:#5b4630; --rubric:#8e2a1c; --gold:#b8892f; --gold-2:#e2c27a;
+  --display:'Forum','Cormorant Garamond',Georgia,serif; --body:'Cormorant Garamond',Georgia,serif; color-scheme:light; }
+* { box-sizing:border-box; }
+html { background:var(--desk); }
+body { margin:0; min-height:100vh; color:var(--ink); font:500 19px/1.55 var(--body);
+  background:radial-gradient(120% 90% at 50% 0%, #2d2018 0%, var(--desk) 60%), var(--desk); }
+button { font:inherit; color:inherit; cursor:pointer; }
+.top { position:sticky; top:0; z-index:2; background:rgba(23,17,13,.94); backdrop-filter:blur(6px);
+  padding:10px 12px calc(10px) ; border-bottom:1px solid rgba(226,194,122,.25); text-align:center; }
+.top h1 { margin:0 0 8px; font:400 26px/1.15 var(--display); color:var(--gold-2); letter-spacing:.5px; }
+.tabs { display:inline-flex; border:1px solid var(--gold); border-radius:999px; overflow:hidden; }
+.tabs button { background:none; border:0; padding:6px 16px; color:var(--gold-2); font-weight:600; font-size:17px; }
+.tabs button[aria-pressed=true] { background:var(--gold); color:#1d140d; }
+main { max-width:720px; margin:14px auto 40px; padding:0 10px; }
+.sheet { background:var(--paper); border-radius:6px; padding:22px 20px; box-shadow:0 8px 30px rgba(0,0,0,.45); margin-bottom:16px; }
+.sheet h2 { margin:0 0 2px; font:400 26px/1.2 var(--display); color:var(--rubric); }
+.sheet .meta { color:var(--ink-2); font-style:italic; font-size:16px; margin-bottom:12px; }
+.sheet p { margin:0 0 .8em; text-align:justify; hyphens:auto; }
+.day { padding:12px 0; border-top:1px solid rgba(59,42,26,.2); }
+.day:first-child { border-top:0; padding-top:0; }
+.who { font-weight:700; color:var(--rubric); }
+.tick { color:var(--ink-2); font-size:15px; }
+.note { color:var(--ink-2); font-style:italic; font-size:16px; padding:6px 0; }
+.empty { color:var(--gold-2); text-align:center; padding:40px 10px; font-size:20px; }
+.foot { color:rgba(226,194,122,.6); text-align:center; font-size:15px; padding:6px 10px 30px; }
+.jump { position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--gold); color:#1d140d;
+  border:0; border-radius:999px; padding:9px 14px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+.more { display:block; margin:0 auto 16px; background:none; border:1px solid var(--gold); color:var(--gold-2); border-radius:999px; padding:7px 18px; }
+</style></head>
+<body>
+<div class="top"><h1 id="title">Сага</h1>
+  <div class="tabs"><button id="tCh" aria-pressed="true">Главы</button><button id="tDa" aria-pressed="false">Дни</button></div></div>
+<main id="main"><div class="empty">Сага загружается…</div></main>
+<div class="foot" id="foot"></div>
+<button class="jump" id="jump" hidden>↓ к свежему</button>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const paras = (t) => String(t).split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean).map((p) => '<p>' + esc(p) + '</p>').join('');
+let saga = null, tab = 'ch', shown = 0;
+const PAGE = 60;
+
+async function loadGist(id, file) {
+  const host = location.hostname;
+  const owner = host.endsWith('.github.io') ? host.split('.')[0] : new URLSearchParams(location.search).get('owner');
+  if (owner) {
+    try { const r = await fetch('https://gist.githubusercontent.com/' + owner + '/' + id + '/raw/' + file + '?t=' + Date.now()); if (r.ok) return JSON.parse(await r.text()); } catch (e) {}
+  }
+  const r = await fetch('https://api.github.com/gists/' + id);
+  if (!r.ok) throw new Error('gist ' + r.status);
+  const f = (await r.json()).files[file];
+  return JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content);
+}
+
+function chapters() {
+  if (!saga.chapters.length) return '<div class="empty">Первая глава ещё пишется. Загляните во «Дни» — там всё, что герои делают прямо сейчас.</div>';
+  return saga.chapters.map((c) => '<section class="sheet"><h2>Глава ' + c.n + '. ' + esc(c.name) + '</h2><div class="meta">дни ' + c.from + '–' + c.to + '</div>' + paras(c.text) + '</section>').join('');
+}
+function days() {
+  const all = saga.days, from = Math.max(0, all.length - shown);
+  const more = from > 0 ? '<button class="more" id="more">показать раньше (' + from + ')</button>' : '';
+  return more + '<section class="sheet">' + all.slice(from).map((d) => d.kind === 'note'
+    ? '<div class="note">' + esc(d.text) + '</div>'
+    : '<div class="day"><span class="who">' + esc(d.who) + '</span> <span class="tick">· день ' + d.t + (d.kind === 'ответ' ? ' · в ответ' : '') + '</span>' + paras(d.text) + '</div>').join('') + '</section>';
+}
+function render(keepBottom) {
+  $('tCh').setAttribute('aria-pressed', tab === 'ch'); $('tDa').setAttribute('aria-pressed', tab === 'da');
+  $('tCh').textContent = 'Главы · ' + saga.chapters.length; $('tDa').textContent = 'Дни · ' + saga.days.filter((d) => d.kind !== 'note').length;
+  $('main').innerHTML = tab === 'ch' ? chapters() : days();
+  $('jump').hidden = tab !== 'da';
+  const m = $('more');
+  if (m) m.onclick = () => { const h = document.body.scrollHeight; shown += PAGE; render(); scrollTo(0, document.body.scrollHeight - h + scrollY); };
+  if (keepBottom) scrollTo(0, document.body.scrollHeight);
+}
+$('tCh').onclick = () => { tab = 'ch'; render(); scrollTo(0, 0); };
+$('tDa').onclick = () => { tab = 'da'; shown = PAGE; render(true); };
+$('jump').onclick = () => scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+
+(async () => {
+  const id = location.hash.slice(1).replace(/[^0-9a-f]/gi, '');
+  if (!id) { $('main').innerHTML = '<div class="empty">Откройте ссылку на сагу — её присылает автор.</div>'; return; }
+  try {
+    saga = await loadGist(id, 'saga.json');
+    document.title = 'Сага «' + saga.title + '»'; $('title').textContent = 'Сага «' + saga.title + '»';
+    $('foot').textContent = 'Сага пишется сама: ИИ-герои живут в этом мире без сценария, летописец записывает главы. Обновлено ' + saga.updated + '.';
+    render();
+  } catch (e) { $('main').innerHTML = '<div class="empty">Не получилось загрузить сагу. Попробуйте обновить страницу чуть позже.</div>'; }
+})();
+</script>
+</body></html>
