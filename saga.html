@@ -24,7 +24,8 @@ main { max-width:720px; margin:14px auto 40px; padding:0 10px; }
 .sheet { background:var(--paper); border-radius:6px; padding:22px 20px; box-shadow:0 8px 30px rgba(0,0,0,.45); margin-bottom:16px; }
 .sheet h2 { margin:0 0 2px; font:400 26px/1.2 var(--display); color:var(--rubric); }
 .sheet .meta { color:var(--ink-2); font-style:italic; font-size:16px; margin-bottom:12px; }
-.sheet p { margin:0 0 .8em; text-align:justify; hyphens:auto; }
+.sheet p { margin:0 0 .8em; hyphens:auto; }
+@media (min-width:560px) { .sheet p { text-align:justify; } }
 .day { padding:12px 0; border-top:1px solid rgba(59,42,26,.2); }
 .day:first-child { border-top:0; padding-top:0; }
 .who { font-weight:700; color:var(--rubric); }
